@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { ChevronDown, Clock, MessageCircle, Phone, Star } from "lucide-react";
+import { ChevronDown, Clock, Instagram, MessageCircle, Phone, Star } from "lucide-react";
 import { BUSINESS, FULL_ADDRESS } from "@/lib/business";
 import { STORE_PHOTOS } from "@/lib/store-photos";
 import { buildWhatsAppLink } from "@/lib/utils";
@@ -103,6 +103,14 @@ export function OutletCard({ heading, intro }: { heading: string; intro: string 
               <dt className="inline font-bold text-black">Hours: </dt>
               <dd className="inline">Mon–Sat 9:30 AM – 8:00 PM · Sun 10:00 AM – 5:00 PM</dd>
             </div>
+            <div>
+              <dt className="inline font-bold text-black">Instagram: </dt>
+              <dd className="inline">
+                <a href={BUSINESS.instagramUrl} target="_blank" rel="noreferrer" className="font-semibold text-[#D32F2F]">
+                  @punjabtyrerohtak
+                </a>
+              </dd>
+            </div>
           </dl>
         </div>
       </div>
@@ -158,6 +166,15 @@ export function HelpBar({ message }: { message: string }) {
           >
             <MessageCircle className="h-4 w-4" />
             WhatsApp us
+          </a>
+          <a
+            href={BUSINESS.instagramUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-br from-[#f58529] via-[#dd2a7b] to-[#8134af] px-5 py-3 text-sm font-bold text-white hover:opacity-90"
+          >
+            <Instagram className="h-4 w-4" />
+            Instagram
           </a>
         </div>
       </div>

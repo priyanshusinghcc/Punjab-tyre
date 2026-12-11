@@ -39,6 +39,8 @@ export function AnalyticsTracker() {
         trackEvent("review_click", { link_location: location });
       } else if (href.includes("google.com/maps") || href.includes("maps.google.") || href.includes("goo.gl/maps")) {
         trackEvent("map_click", { link_location: location });
+      } else if (href.includes("instagram.com")) {
+        trackEvent("instagram_click", { link_location: location });
       }
     };
 

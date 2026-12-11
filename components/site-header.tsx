@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Clock, MapPin, MessageCircle } from "lucide-react";
+import { Clock, Instagram, MapPin, MessageCircle } from "lucide-react";
 import { BUSINESS } from "@/lib/business";
 import { buildWhatsAppLink } from "@/lib/utils";
 import { CartBadge } from "@/components/shop/cart-badge";
@@ -53,6 +53,16 @@ export function SiteHeader() {
               Talk to Team
             </Link>
             {ENABLE_STORE && <CartBadge />}
+          <a
+            href={BUSINESS.instagramUrl}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Punjab Tyre on Instagram"
+            data-track-location="header"
+            className="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-[#f58529] via-[#dd2a7b] to-[#8134af] text-white hover:opacity-90"
+          >
+            <Instagram className="h-[18px] w-[18px]" />
+          </a>
             <a
               href={buildWhatsAppLink(
                 "Hi Punjab Tyre, I want the best price for tyres and fitment.",

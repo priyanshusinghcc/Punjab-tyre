@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Clock, MapPin, PhoneCall } from "lucide-react";
+import { Clock, MapPin, PhoneCall, Instagram } from "lucide-react";
 import { buildWhatsAppLink } from "@/lib/utils";
 import { siteCopy } from "@/lib/data";
 import { BUSINESS, FULL_ADDRESS } from "@/lib/business";
@@ -96,8 +96,9 @@ export function SiteFooter() {
             href={BUSINESS.instagramUrl}
             target="_blank"
             rel="noreferrer"
-            className="block text-sm text-white/65 hover:text-white"
+            className="inline-flex items-center gap-2 text-sm text-white/75 hover:text-white"
           >
+            <Instagram className="h-4 w-4" />
             Instagram @punjabtyrerohtak
           </a>
           <p className="text-[11px] leading-relaxed text-white/65">

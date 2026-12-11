@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { BadgeCheck, Check, Clock, MapPin, MessageCircle, Phone, ShieldCheck, Star, Timer, Wrench, X } from "lucide-react";
+import { BadgeCheck, Check, Clock, Instagram, MapPin, MessageCircle, Phone, ShieldCheck, Star, Timer, Wrench, X } from "lucide-react";
 import { VehicleSelector } from "@/components/vehicle-selector";
 import { BUSINESS, FULL_ADDRESS } from "@/lib/business";
 import { STORE_PHOTOS } from "@/lib/store-photos";
@@ -11,8 +11,8 @@ const h2 = "text-2xl font-bold tracking-tight text-black sm:text-[28px]";
 export function HomeIntro() {
   return (
     <section className="container-shell scroll-mt-28 pt-12" id="find-tyres">
-      <div className="grid items-center gap-8 rounded-3xl border border-black/[0.07] bg-white p-5 shadow-sm sm:p-8 lg:grid-cols-[1fr_1fr]">
-        <div>
+      <div className="grid items-stretch gap-8 rounded-3xl border border-black/[0.07] bg-white p-5 shadow-sm sm:p-8 lg:grid-cols-[1fr_1fr]">
+        <div className="flex flex-col">
           <p className="font-mono text-[11px] font-bold uppercase tracking-[0.22em] text-[#E53935]">Rohtak · since 1949</p>
           <h1 className="mt-3 text-3xl font-bold leading-tight tracking-tight text-black sm:text-4xl">
             Car tyres, alloy wheels &amp; wheel services in Rohtak
@@ -31,10 +31,35 @@ export function HomeIntro() {
               Genuine products
             </span>
           </div>
+          <StoreMosaic />
         </div>
         <VehicleSelector />
       </div>
     </section>
+  );
+}
+
+const MOSAIC = [STORE_PHOTOS.showroomYcn, STORE_PHOTOS.advantecWall, STORE_PHOTOS.tyreWall];
+
+/** Three store photos that fill the space under the intro text. */
+function StoreMosaic() {
+  const [main, ...side] = MOSAIC;
+  return (
+    <div className="mt-6 grid min-h-[220px] flex-1 grid-cols-[1.5fr_1fr] gap-2 sm:min-h-[280px] lg:min-h-[300px]">
+      <figure className="relative overflow-hidden rounded-2xl">
+        <Image src={main.src} alt={main.alt} fill sizes="(max-width: 1024px) 60vw, 28vw" className="object-cover" priority />
+        <figcaption className="absolute left-2 top-2 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur">
+          Our store, opp. Pacific Mall
+        </figcaption>
+      </figure>
+      <div className="grid grid-rows-2 gap-2">
+        {side.map((p) => (
+          <figure key={p.src} className="relative overflow-hidden rounded-2xl">
+            <Image src={p.src} alt={p.alt} fill sizes="(max-width: 1024px) 40vw, 18vw" className="object-cover" />
+          </figure>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -181,6 +206,15 @@ export function OutletSection() {
             >
               <MessageCircle className="h-4 w-4" />
               WhatsApp us
+            </a>
+            <a
+              href={BUSINESS.instagramUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-br from-[#f58529] via-[#dd2a7b] to-[#8134af] px-5 py-3 text-sm font-bold text-white hover:opacity-90"
+            >
+              <Instagram className="h-4 w-4" />
+              Instagram
             </a>
           </div>
         </div>
