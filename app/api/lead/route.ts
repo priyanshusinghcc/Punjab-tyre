@@ -40,8 +40,8 @@ export async function POST(request: Request) {
     ? (body.type as string)
     : "callback";
 
-  // The call-back form requires every field (the shop needs a name and a reason to call).
-  if (type === "callback") {
+  // The call-back form and the tyre-size popup require every field (the shop needs a name and a reason to call).
+  if (type === "callback" || type === "tyre_size_popup") {
     const name = text(body.name, 60);
     if (!/[a-zA-Z\u0900-\u097F]{2,}/.test(name) || /\d/.test(name)) {
       return NextResponse.json({ ok: false, error: "name_required" }, { status: 400 });

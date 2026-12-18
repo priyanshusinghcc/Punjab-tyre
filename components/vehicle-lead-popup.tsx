@@ -11,11 +11,22 @@ import { submitLead } from "@/lib/leads";
 import Link from "next/link";
 import { ENABLE_STORE } from "@/lib/config";
 
+const REASONS = [
+  "New tyres – size & price",
+  "Alloy wheels",
+  "Wheel alignment / balancing",
+  "Puncture or tyre repair",
+  "Nitrogen / tyre check",
+  "Other enquiry",
+];
+
 export function VehicleLeadPopup() {
   const [isOpen, setIsOpen] = useState(false);
   const [brand, setBrand] = useState("");
   const [model, setModel] = useState("");
   const [phone, setPhone] = useState("");
+  const [name, setName] = useState("");
+  const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
 
@@ -93,6 +104,15 @@ export function VehicleLeadPopup() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
+    const cleanName = name.trim().replace(/\s+/g, " ");
+    if (!/[a-zA-Z\u0900-\u097F]{2,}/.test(cleanName) || /\d/.test(cleanName)) {
+      setError("Please enter your name");
+      return;
+    }
+    if (!reason) {
+      setError("Please choose what you need help with");
+      return;
+    }
     if (!brand) {
       setError("Please select your car brand");
       return;
@@ -110,19 +130,22 @@ export function VehicleLeadPopup() {
 
     // Build WhatsApp message
     const sizePart = oemFitment ? ` OEM Tyre Size: ${oemFitment.size}.` : "";
-    const waMessage = `Hi Punjab Tyre, I am looking for tyre size & pricing for my ${brand} ${model}.${sizePart} My WhatsApp number is +91 ${phone}. Please share available brands, prices, and fitment details.`;
+    const waMessage = `Hi Punjab Tyre, I'm ${cleanName}. I need help with: ${reason}. Car: ${brand} ${model}.${sizePart} My WhatsApp number is +91 ${phone}. Please share available options, prices and fitment details.`;
 
     // Track the lead in GA4 (no phone number — never send personal data to GA)
     trackEvent("tyre_size_lead", {
       car_brand: brand,
       car_model: model,
       tyre_size: oemFitment?.size,
+      reason,
     });
 
     // Save the lead to the Google Sheet, so it isn't lost if WhatsApp isn't sent
     void submitLead({
       type: "tyre_size_popup",
+      name: cleanName,
       phone,
+      message: `Reason: ${reason}`,
       car: `${brand} ${model}`,
       tyre_size: oemFitment?.size,
       marketing_opt_in: false,
@@ -183,11 +206,48 @@ export function VehicleLeadPopup() {
               Find your tyre size & pricing
             </h3>
             <p className="mt-1.5 text-center text-xs text-black/60 max-w-[280px] mx-auto leading-relaxed">
-              Tell us your vehicle — we'll help you find the right tyre size for it.
+              Tell us about you and your car — we'll reply on WhatsApp. All fields are required.
             </p>
 
             {/* Form */}
-            <form onSubmit={handleSubmit} className="mt-5 space-y-3">
+            <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-3">
+              {/* Name */}
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value.slice(0, 60));
+                  setError("");
+                }}
+                placeholder="Your name *"
+                aria-label="Your name"
+                autoComplete="name"
+                required
+                className="h-12 w-full rounded-2xl border border-black/10 bg-white px-4 text-sm font-medium text-black placeholder:text-black/35 outline-none transition focus:border-[#E53935] focus:ring-2 focus:ring-[#E53935]/10"
+              />
+
+              {/* Reason */}
+              <div className="relative">
+                <select
+                  value={reason}
+                  onChange={(e) => {
+                    setReason(e.target.value);
+                    setError("");
+                  }}
+                  aria-label="What do you need help with?"
+                  required
+                  className={`h-12 w-full appearance-none rounded-2xl border border-black/10 bg-white px-4 pr-10 text-sm font-medium outline-none transition focus:border-[#E53935] focus:ring-2 focus:ring-[#E53935]/10 ${reason ? "text-black" : "text-black/45"}`}
+                >
+                  <option value="">What do you need help with? *</option>
+                  {REASONS.map((r) => (
+                    <option key={r} value={r} className="text-black">
+                      {r}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-black/40" />
+              </div>
+
               {/* Car Brand Select */}
               <div className="relative">
                 <select
@@ -195,7 +255,7 @@ export function VehicleLeadPopup() {
                   onChange={handleBrandChange}
                   className="h-12 w-full appearance-none rounded-2xl border border-black/10 bg-white px-4 pr-10 text-sm font-medium text-black outline-none transition focus:border-[#E53935] focus:ring-2 focus:ring-[#E53935]/10"
                 >
-                  <option value="">Car brand</option>
+                  <option value="">Car brand *</option>
                   {carVehicleCatalog.map((b) => (
                     <option key={b.name} value={b.name}>
                       {b.name}
@@ -216,7 +276,7 @@ export function VehicleLeadPopup() {
                   }}
                   className="h-12 w-full appearance-none rounded-2xl border border-black/10 bg-white px-4 pr-10 text-sm font-medium text-black outline-none transition focus:border-[#E53935] focus:ring-2 focus:ring-[#E53935]/10 disabled:bg-black/[0.02] disabled:text-black/35"
                 >
-                  <option value="">Car model</option>
+                  <option value="">Car model *</option>
                   {availableModels.map((m) => (
                     <option key={m.name} value={m.name}>
                       {m.name}
@@ -248,7 +308,9 @@ export function VehicleLeadPopup() {
                   maxLength={10}
                   value={phone}
                   onChange={handlePhoneChange}
-                  placeholder="WhatsApp number"
+                  placeholder="WhatsApp number *"
+                  aria-label="WhatsApp number"
+                  required
                   className="h-full flex-1 bg-transparent px-3.5 text-sm font-medium text-black placeholder:text-black/35 outline-none"
                 />
               </div>
