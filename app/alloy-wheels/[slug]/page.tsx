@@ -7,6 +7,7 @@ import { STORE_PHOTOS } from "@/lib/store-photos";
 import { alloyBrandPages, carModelPages } from "@/lib/landing-pages";
 import { BUSINESS_ID } from "@/lib/schema";
 import { OnyxGallery } from "@/components/onyx-gallery";
+import { AdvantecCatalogue } from "@/components/advantec-catalogue";
 import { SITE_URL } from "@/lib/business";
 
 export const dynamicParams = false;
@@ -84,6 +85,21 @@ export default async function AlloyBrandPage({ params }: { params: Promise<{ slu
       </section>
 
       {page.slug === "onyx" && <OnyxGallery />}
+      {page.slug === "advantec" && (
+        <section className="scroll-mt-28 bg-white" id="collection">
+          <div className="container-shell py-14">
+            <p className="font-mono text-xs font-bold uppercase tracking-[0.2em] text-[#E53935]">Advantec collection</p>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight text-black md:text-4xl">Advantec designs, sizes &amp; prices</h2>
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-black/60">
+              All 7 Advantec designs in every finish, with size, PCD, offset and MRP. Select your car to see only the
+              designs that fit, then tap a finish to see it.
+            </p>
+            <div className="mt-6">
+              <AdvantecCatalogue filters />
+            </div>
+          </div>
+        </section>
+      )}
 
       {page.proof && (
         <section className="bg-white" id="authorised">

@@ -10,6 +10,8 @@ import { ONYX_DESIGNS, ONYX_IMG, ONYX_THUMB, type OnyxDesign, type OnyxFinish } 
 import { CAR_PCDS, CAR_PCD_BRANDS, findCarPcd, type CarPcd } from "@/lib/car-pcd";
 import { buildWhatsAppLink } from "@/lib/utils";
 import { trackEvent } from "@/lib/analytics";
+import { AdvantecCatalogue } from "@/components/advantec-catalogue";
+import { ADVANTEC_DESIGNS } from "@/lib/advantec-collection";
 
 export type AlloyBrandOption = { name: string; slug: string; logo: string; authorised?: boolean; hasCatalogue: boolean };
 
@@ -81,7 +83,13 @@ export function AlloyBrowser({ brands }: { brands: AlloyBrandOption[] }) {
     }
   }, []);
 
-  const allFits = useMemo(() => ONYX_DESIGNS.flatMap((d) => d.finishes.flatMap((f) => f.fit)), []);
+  const allFits = useMemo(
+    () => [
+      ...ONYX_DESIGNS.flatMap((d) => d.finishes.flatMap((f) => f.fit)),
+      ...ADVANTEC_DESIGNS.flatMap((d) => d.finishes[0].sizes.flatMap((s) => s.pcd.map((p) => [s.rim, s.width, p] as const))),
+    ],
+    [],
+  );
   const rims = useMemo(() => uniq(allFits.filter((x) => !pcd || x[2] === pcd).map((x) => x[0])).sort((a, b) => a - b), [allFits, pcd]);
   const pcds = useMemo(
     () =>
@@ -216,7 +224,9 @@ export function AlloyBrowser({ brands }: { brands: AlloyBrandOption[] }) {
       </div>
 
       <div className="mt-5 border-t border-black/[0.08] pt-5">
-        {!showOnyx && selectedBrand ? (
+        {selectedBrand?.slug === "advantec" ? (
+          <AdvantecCatalogue car={car} rim={rim} pcd={pcd} />
+        ) : !showOnyx && selectedBrand ? (
           <div className="grid items-center gap-5 rounded-3xl border border-black/[0.08] bg-white p-6 sm:grid-cols-[auto_1fr] sm:p-8">
             <Image src={selectedBrand.logo} alt={selectedBrand.name} width={160} height={56} className="h-12 w-auto" />
             <div>
@@ -348,7 +358,7 @@ export function AlloyBrowser({ brands }: { brands: AlloyBrandOption[] }) {
               </div>
             )}
             <p className="mt-4 text-xs text-black/45">
-              Onyx product photos courtesy of Onyx Wheels. Advantec and Neo galleries coming soon.
+              Onyx product photos courtesy of Onyx Wheels. Pick Advantec above for its full catalogue with prices.
             </p>
           </>
         )}
