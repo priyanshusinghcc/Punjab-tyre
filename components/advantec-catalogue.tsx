@@ -3,7 +3,7 @@
 /* eslint-disable @next/next/no-img-element -- pre-compressed WebP files; plain <img> keeps the Vercel image quota free */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Car, ChevronDown, ChevronLeft, ChevronRight, MessageCircle, X } from "lucide-react";
+import { ArrowRight, Car, ChevronDown, ChevronLeft, ChevronRight, MessageCircle, X } from "lucide-react";
 import {
   ADVANTEC_DESIGNS,
   ADVANTEC_IMG,
@@ -19,46 +19,30 @@ import { trackEvent } from "@/lib/analytics";
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 const uniq = <T,>(a: T[]) => [...new Set(a)];
 
-function sizeMatches(s: AdvantecSize, rim: number | null, pcd: string | null) {
+/** Swatch colour for each colour name used in Advantec's finish names. */
+const COLOUR: Record<string, string> = {
+  "Blaze Red": "#c62828",
+  "Electric Lime": "#9bc53d",
+  "Nebula Blue": "#1f4fd1",
+  "Radiant Gold": "#cfae62",
+  "Sheen Silver": "#d4d7db",
+  "Starlight Black": "#151515",
+  "Cosmic Grey": "#6d7178",
+  "Lustrous Bronze": "#6e5140",
+  "Neon Black": "#2e2e30",
+};
+const groupOf = (finish: string) => finish.split(" ").slice(0, 2).join(" "); // "EP Clear", "FP Frost" …
+const colourName = (finish: string) => finish.split(" ").slice(2).join(" ");
+
+function fits(s: AdvantecSize, rim: number | null, pcd: string | null) {
   return (rim === null || s.rim === rim) && (pcd === null || s.pcd.includes(pcd));
 }
 
-function askLink(d: AdvantecDesign, f: AdvantecFinish, size: AdvantecSize | null, car: CarPcd | null) {
-  const parts = [`Advantec ${d.name}`, f.name];
-  if (size) parts.push(`${size.rim}x${size.width}J`);
+function askLink(d: AdvantecDesign, f: AdvantecFinish, car: CarPcd | null, rim: number | null) {
   const forCar = car ? ` for my ${car.brand} ${car.model}` : "";
+  const size = rim ? ` in ${rim} inch` : "";
   return buildWhatsAppLink(
-    `Hi Punjab Tyre, I'm interested in ${parts.join(", ")} alloy wheels${forCar}. Please confirm stock and the final price.`,
-  );
-}
-
-function SizeTable({ sizes, compact = false }: { sizes: AdvantecSize[]; compact?: boolean }) {
-  return (
-    <div className="overflow-hidden rounded-xl border border-black/[0.07] bg-white">
-      <table className="w-full text-left text-xs sm:text-sm">
-        <thead className="bg-[#f6f6f7] text-[10px] font-bold uppercase tracking-wide text-black/50 sm:text-[11px]">
-          <tr>
-            <th className="px-3 py-2">Size</th>
-            <th className="px-3 py-2">PCD</th>
-            {!compact && <th className="px-3 py-2">Offset</th>}
-            <th className="whitespace-nowrap px-3 py-2 text-right">MRP</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sizes.map((s) => (
-            <tr key={`${s.rim}-${s.width}`} className="border-t border-black/[0.05] align-top">
-              <td className="whitespace-nowrap px-3 py-2 font-bold text-black">
-                {s.rim}″ × {s.width}J
-                {compact && <span className="block text-[10px] font-medium text-black/45">ET{s.offset}</span>}
-              </td>
-              <td className="px-3 py-2 text-black/65">{s.pcd.join(", ")}</td>
-              {!compact && <td className="whitespace-nowrap px-3 py-2 text-black/65">ET{s.offset}</td>}
-              <td className="whitespace-nowrap px-3 py-2 text-right font-bold text-black">{inr(s.mrp)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    `Hi Punjab Tyre, I'm interested in Advantec ${d.name} alloy wheels in ${f.name}${size}${forCar}. Please confirm stock and the final price.`,
   );
 }
 
@@ -70,7 +54,7 @@ type Props = {
   pcd?: string | null;
 };
 
-/** Full Advantec Wheels catalogue: every design and finish with sizes, PCD, offset and MRP. */
+/** Advantec Wheels catalogue: a grid of designs; each opens a detail view with every finish, size, PCD, offset and MRP. */
 export function AdvantecCatalogue({ filters = false, car: carProp = null, rim: rimProp = null, pcd: pcdProp = null }: Props) {
   const [ownCar, setOwnCar] = useState<CarPcd | null>(null);
   const [ownRim, setOwnRim] = useState<number | null>(null);
@@ -79,7 +63,6 @@ export function AdvantecCatalogue({ filters = false, car: carProp = null, rim: r
   const rim = filters ? ownRim : rimProp;
   const pcd = filters ? ownPcd : pcdProp;
 
-  const [chosen, setChosen] = useState<Record<string, number>>({});
   const [open, setOpen] = useState<{ d: number; f: number } | null>(null);
 
   useEffect(() => {
@@ -109,10 +92,7 @@ export function AdvantecCatalogue({ filters = false, car: carProp = null, rim: r
   );
 
   const visible = useMemo(
-    () =>
-      ADVANTEC_DESIGNS.map((d, i) => ({ d, i, sizes: d.finishes[0].sizes.filter((s) => sizeMatches(s, rim, pcd)) })).filter(
-        (x) => x.sizes.length > 0,
-      ),
+    () => ADVANTEC_DESIGNS.map((d, i) => ({ d, i })).filter(({ d }) => d.finishes[0].sizes.some((s) => fits(s, rim, pcd))),
     [rim, pcd],
   );
 
@@ -127,7 +107,11 @@ export function AdvantecCatalogue({ filters = false, car: carProp = null, rim: r
   const close = useCallback(() => setOpen(null), []);
   const move = useCallback(
     (step: number) =>
-      setOpen((o) => (o ? { d: o.d, f: (o.f + step + ADVANTEC_DESIGNS[o.d].finishes.length) % ADVANTEC_DESIGNS[o.d].finishes.length } : o)),
+      setOpen((o) => {
+        if (!o) return o;
+        const n = ADVANTEC_DESIGNS[o.d].finishes.length;
+        return { d: o.d, f: (o.f + step + n) % n };
+      }),
     [],
   );
   useEffect(() => {
@@ -150,13 +134,15 @@ export function AdvantecCatalogue({ filters = false, car: carProp = null, rim: r
       active ? "border-black bg-black text-white" : "border-black/10 bg-white text-black/70 hover:border-black/30"
     }`;
 
-  const lbDesign = open ? ADVANTEC_DESIGNS[open.d] : null;
-  const lbFinish = open && lbDesign ? lbDesign.finishes[open.f] : null;
+  const od = open ? ADVANTEC_DESIGNS[open.d] : null;
+  const of = open && od ? od.finishes[open.f] : null;
+  const ofSizes = of ? of.sizes.filter((s) => fits(s, rim, pcd)) : [];
+  const groups = od ? uniq(od.finishes.map((f) => groupOf(f.name))) : [];
 
   return (
     <div data-track-location="advantec_catalogue">
       {filters && (
-        <div className="space-y-3">
+        <div className="mb-6 space-y-3">
           <div className="max-w-xl rounded-2xl bg-[#202125] p-4">
             <label htmlFor="advantec-car" className="flex items-center gap-2 text-sm font-bold text-white">
               <Car className="h-4 w-4 text-[#ff8a80]" />
@@ -228,11 +214,13 @@ export function AdvantecCatalogue({ filters = false, car: carProp = null, rim: r
         </div>
       )}
 
-      <p className={`${filters ? "mt-4" : ""} text-sm font-semibold text-black`}>
-        {visible.length} Advantec design{visible.length === 1 ? "" : "s"}
-        {car ? ` for ${car.model}` : ""}
+      <p className="text-sm text-black/55">
+        <strong className="text-black">
+          {visible.length} design{visible.length === 1 ? "" : "s"}
+        </strong>
+        {car ? ` for your ${car.model}` : ""}
         {rim ? ` in ${rim}″` : ""}
-        {pcd && !car ? ` · PCD ${pcd}` : ""} · 20 finishes each
+        {pcd && !car ? ` · PCD ${pcd}` : ""} · tap a design to see all 20 finishes and prices
       </p>
 
       {visible.length === 0 ? (
@@ -250,116 +238,96 @@ export function AdvantecCatalogue({ filters = false, car: carProp = null, rim: r
           </a>
         </p>
       ) : (
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
           {visible.map(({ d, i }) => {
-            const fIdx = chosen[d.name] ?? 0;
-            const f = d.finishes[fIdx];
-            const sizes = f.sizes.filter((s) => sizeMatches(s, rim, pcd));
-            const from = Math.min(...d.finishes.flatMap((x) => x.sizes.filter((s) => sizeMatches(s, rim, pcd)).map((s) => s.mrp)));
+            const matching = d.finishes.flatMap((f) => f.sizes.filter((s) => fits(s, rim, pcd)));
+            const from = Math.min(...matching.map((s) => s.mrp));
+            const sizes = uniq(matching.map((s) => s.rim)).sort((a, b) => a - b);
+            const colours = uniq(d.finishes.map((f) => colourName(f.name)));
             return (
-              <article key={d.name} className="flex flex-col rounded-3xl border border-black/[0.06] bg-[#f3f4f6] p-3 sm:p-4">
-                <div className="flex items-start justify-between gap-3 px-1">
-                  <div>
-                    <h3 className="text-xl font-bold tracking-tight text-black sm:text-2xl">Advantec {d.name}</h3>
-                    <p className="text-xs text-black/50">
-                      {d.series} series · {uniq(d.finishes[0].sizes.map((s) => `${s.rim}″`)).join(" / ")}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-[10px] font-bold uppercase tracking-wide text-black/45">MRP from</p>
-                    <p className="text-lg font-bold text-[#D32F2F]">{inr(from)}</p>
-                    <p className="text-[10px] text-black/45">set of 4</p>
-                  </div>
+              <button
+                key={d.name}
+                type="button"
+                onClick={() => {
+                  setOpen({ d: i, f: 0 });
+                  trackEvent("alloy_design_view", { brand: "advantec", design: d.name });
+                }}
+                className="group flex flex-col overflow-hidden rounded-3xl border border-black/[0.06] bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#E53935]"
+              >
+                <div className="relative aspect-square w-full overflow-hidden bg-[#111]">
+                  <img
+                    src={ADVANTEC_IMG(d.finishes[0].img)}
+                    alt={`Advantec ${d.name} alloy wheel`}
+                    width={640}
+                    height={640}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.05]"
+                  />
+                  <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-black">
+                    {d.series} series
+                  </span>
                 </div>
-
-                <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-                  <button
-                    type="button"
-                    onClick={() => setOpen({ d: i, f: fIdx })}
-                    className="group relative aspect-square overflow-hidden rounded-2xl bg-black"
-                    aria-label={`View Advantec ${d.name} in ${f.name}`}
-                  >
-                    <img
-                      src={ADVANTEC_IMG(f.img)}
-                      alt={`Advantec ${d.name} alloy wheel in ${f.name} finish at Punjab Tyre Rohtak`}
-                      width={640}
-                      height={640}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
-                    />
-                  </button>
-                  <div className="flex min-w-0 flex-col gap-3">
+                <div className="flex w-full flex-1 flex-col p-3.5 sm:p-5">
+                  <h3 className="text-base font-bold tracking-tight text-black sm:text-xl">{d.name}</h3>
+                  <p className="mt-0.5 text-xs text-black/50 sm:text-sm">{sizes.map((r) => `${r}″`).join(" · ")}</p>
+                  <div className="mt-3 flex flex-wrap items-center gap-1" aria-label={`${colours.length} colours`}>
+                    {colours.map((c) => (
+                      <span
+                        key={c}
+                        title={c}
+                        className="h-3.5 w-3.5 rounded-full ring-1 ring-black/10"
+                        style={{ backgroundColor: COLOUR[c] ?? "#888" }}
+                      />
+                    ))}
+                    <span className="ml-1 text-[11px] text-black/45">{d.finishes.length} finishes</span>
+                  </div>
+                  <div className="mt-auto flex items-end justify-between gap-2 pt-4">
                     <div>
-                      <p className="text-[10px] font-bold uppercase tracking-wide text-black/45">
-                        Finish {fIdx + 1} of {d.finishes.length}
-                      </p>
-                      <p className="text-sm font-bold text-black">{f.name}</p>
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-black/40">MRP from · set of 4</p>
+                      <p className="text-lg font-bold text-black sm:text-xl">{inr(from)}</p>
                     </div>
-                    <SizeTable sizes={sizes} compact />
-                    <a
-                      href={askLink(d, f, sizes.length === 1 ? sizes[0] : null, car)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#25D366] px-3 py-2.5 text-sm font-bold text-white hover:bg-[#1fb857]"
-                    >
-                      <MessageCircle className="h-4 w-4" />
-                      Ask for this wheel
-                    </a>
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-black text-white transition group-hover:bg-[#E53935]">
+                      <ArrowRight className="h-4 w-4" />
+                    </span>
                   </div>
                 </div>
-
-                <div className="mt-3 grid grid-cols-10 gap-1.5" role="group" aria-label={`${d.name} finishes`}>
-                  {d.finishes.map((x, k) => (
-                    <button
-                      key={x.name}
-                      type="button"
-                      title={x.name}
-                      aria-label={x.name}
-                      aria-pressed={k === fIdx}
-                      onClick={() => setChosen((c) => ({ ...c, [d.name]: k }))}
-                      className={`aspect-square overflow-hidden rounded-lg border-2 bg-black ${
-                        k === fIdx ? "border-[#E53935]" : "border-transparent opacity-80 hover:opacity-100"
-                      }`}
-                    >
-                      <img src={ADVANTEC_THUMB(x.img)} alt="" width={64} height={64} loading="lazy" className="h-full w-full object-cover" />
-                    </button>
-                  ))}
-                </div>
-              </article>
+              </button>
             );
           })}
         </div>
       )}
 
-      <p className="mt-4 text-xs leading-relaxed text-black/45">
+      <p className="mt-5 text-xs leading-relaxed text-black/45">
         MRP is for a set of 4 alloy wheels, as per Advantec&apos;s current price list, and may change. Ask us on WhatsApp for
         the final price with tyres and fitting. Product images courtesy of Advantec Wheels.
       </p>
 
-      {open && lbDesign && lbFinish && (
+      {open && od && of && (
         <div
-          className="fixed inset-0 z-[130] flex items-center justify-center bg-black/90 p-4"
+          className="fixed inset-0 z-[130] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-6"
           role="dialog"
           aria-modal="true"
-          aria-label={`Advantec ${lbDesign.name} ${lbFinish.name}`}
+          aria-label={`Advantec ${od.name}`}
           onClick={close}
         >
           <div
-            className="grid max-h-[92vh] w-full max-w-4xl gap-4 overflow-y-auto rounded-2xl bg-white p-4 md:grid-cols-[1.1fr_1fr] md:p-6"
+            className="relative grid max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-t-3xl bg-white sm:rounded-3xl md:grid-cols-[1fr_1fr]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="relative">
+            <div className="relative bg-[#111] md:flex md:bg-[linear-gradient(to_bottom,#000_50%,#3d3d3d_50%)] md:items-center md:self-stretch">
               <img
-                src={ADVANTEC_IMG(lbFinish.img)}
-                alt={`Advantec ${lbDesign.name} alloy wheel in ${lbFinish.name} finish`}
-                className="mx-auto w-full rounded-xl bg-black object-contain"
+                src={ADVANTEC_IMG(of.img)}
+                alt={`Advantec ${od.name} alloy wheel in ${of.name} finish`}
+                width={640}
+                height={640}
+                className="mx-auto h-[38vh] w-full object-contain sm:h-auto sm:aspect-square sm:object-cover"
               />
               <button
                 type="button"
                 onClick={() => move(-1)}
                 aria-label="Previous finish"
-                className="absolute left-2 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-white/80 text-black"
+                className="absolute left-3 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-white/85 text-black shadow hover:bg-white"
               >
                 <ChevronLeft className="h-5 w-5" />
               </button>
@@ -367,41 +335,93 @@ export function AdvantecCatalogue({ filters = false, car: carProp = null, rim: r
                 type="button"
                 onClick={() => move(1)}
                 aria-label="Next finish"
-                className="absolute right-2 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-white/80 text-black"
+                className="absolute right-3 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-white/85 text-black shadow hover:bg-white"
               >
                 <ChevronRight className="h-5 w-5" />
               </button>
+              <span className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-xs font-semibold text-white">
+                {open.f + 1} / {od.finishes.length}
+              </span>
             </div>
-            <div className="flex flex-col">
-              <p className="font-mono text-xs font-bold uppercase tracking-[0.2em] text-[#E53935]">
-                Advantec · {lbDesign.series} series
+
+            <div className="flex flex-col p-5 sm:p-7">
+              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#E53935]">
+                Advantec · {od.series} series
               </p>
-              <h3 className="mt-1 text-2xl font-bold text-black">{lbDesign.name}</h3>
-              <p className="mt-1 text-sm text-black/60">
-                {lbFinish.name} · finish {open.f + 1} of {lbDesign.finishes.length}
-              </p>
-              <div className="mt-4">
-                <SizeTable sizes={lbFinish.sizes} />
+              <h3 className="mt-1 text-3xl font-bold tracking-tight text-black">{od.name}</h3>
+              <p className="mt-1 text-base font-semibold text-black/70">{of.name}</p>
+
+              <div className="mt-5">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-black/40">
+                  Sizes &amp; MRP{car ? ` for your ${car.model}` : ""}
+                </p>
+                <ul className="mt-2 divide-y divide-black/[0.06] rounded-2xl border border-black/[0.08]">
+                  {ofSizes.map((s) => (
+                    <li key={`${s.rim}-${s.width}`} className="flex items-start justify-between gap-4 px-4 py-3">
+                      <div className="min-w-0">
+                        <p className="font-bold text-black">
+                          {s.rim}″ × {s.width}J <span className="ml-1 text-xs font-medium text-black/45">ET{s.offset}</span>
+                        </p>
+                        <p className="mt-0.5 text-xs leading-relaxed text-black/55">PCD {s.pcd.join(" · ")}</p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="text-lg font-bold text-black">{inr(s.mrp)}</p>
+                        <p className="text-[10px] text-black/45">set of 4</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
               </div>
+
               <a
-                href={askLink(lbDesign, lbFinish, null, car)}
+                href={askLink(od, of, car, rim)}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-[#25D366] px-5 py-3 text-sm font-bold text-white hover:bg-[#1fb857]"
+                className="mt-4 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#25D366] px-5 py-3.5 text-sm font-bold text-white hover:bg-[#1fb857]"
               >
                 <MessageCircle className="h-4 w-4" />
                 Ask for this wheel on WhatsApp
               </a>
+              <p className="mt-2 text-center text-[11px] text-black/45">We confirm fitment for your exact car before fitting.</p>
+              <div className="mt-6 space-y-3 border-t border-black/[0.07] pt-5">
+                <p className="text-sm font-bold text-black">Choose a finish</p>
+                {groups.map((g) => (
+                  <div key={g}>
+                    <p className="text-[11px] font-bold uppercase tracking-wide text-black/40">{g}</p>
+                    <div className="mt-1.5 flex flex-wrap gap-2">
+                      {od.finishes.map((f, k) =>
+                        groupOf(f.name) !== g ? null : (
+                          <button
+                            key={f.name}
+                            type="button"
+                            title={f.name}
+                            aria-label={f.name}
+                            aria-pressed={k === open.f}
+                            onClick={() => setOpen({ d: open.d, f: k })}
+                            className={`h-11 w-11 overflow-hidden rounded-full bg-black ring-2 ring-offset-2 transition ${
+                              k === open.f ? "ring-[#E53935]" : "ring-transparent hover:ring-black/20"
+                            }`}
+                          >
+                            <img src={ADVANTEC_THUMB(f.img)} alt="" width={44} height={44} className="h-full w-full object-cover" />
+                          </button>
+                        ),
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
             </div>
+
+            <button
+              type="button"
+              onClick={close}
+              aria-label="Close"
+              className="absolute right-3 top-3 z-10 grid h-10 w-10 place-items-center rounded-full bg-white/90 text-black shadow hover:bg-white"
+            >
+              <X className="h-5 w-5" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={close}
-            aria-label="Close"
-            className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-white/10 text-white"
-          >
-            <X className="h-5 w-5" />
-          </button>
         </div>
       )}
     </div>
