@@ -8,6 +8,7 @@ import { CAR_PCDS, CAR_PCD_BRANDS, findCarPcd, type CarPcd } from "@/lib/car-pcd
 import { trackEvent } from "@/lib/analytics";
 import { ONYX_DESIGNS, ONYX_IMG, ONYX_THUMB, type OnyxDesign, type OnyxFinish } from "@/lib/onyx-collection";
 import { buildWhatsAppLink } from "@/lib/utils";
+import { inr, onyxFromPrice, onyxSinglePrice, onyxSizeLines, priceNote } from "@/lib/onyx-prices";
 
 const INITIAL = 12;
 
@@ -25,27 +26,15 @@ function unique<T>(arr: T[]) {
   return [...new Set(arr)];
 }
 
-function whatsapp(d: OnyxDesign, finish: string, rim: number | null, pcd: string | null, car: CarPcd | null) {
+function whatsapp(d: OnyxDesign, finish: string, rim: number | null, pcd: string | null, car: CarPcd | null, price: number | null = null) {
   const parts = [designName(d)];
   if (finish !== "As shown") parts.push(finish);
   if (rim) parts.push(`${rim} inch`);
   if (pcd) parts.push(`PCD ${pcd}`);
   const forCar = car ? `my ${car.brand} ${car.model}` : "my car";
   return buildWhatsAppLink(
-    `Hi Punjab Tyre, I like the ${parts.join(", ")} alloy wheels on your website. Please share price and availability for ${forCar}.`,
+    `Hi Punjab Tyre, I like the ${parts.join(", ")} alloy wheels on your website${priceNote(price)}. Please confirm availability and fitment for ${forCar}.`,
   );
-}
-
-/** Groups fitment rows into "16″ × 7.0J — 4x100, 5x114.3" lines. */
-function fitmentLines(f: OnyxFinish) {
-  const map = new Map<string, string[]>();
-  for (const [rim, width, pcd] of f.fit) {
-    const k = `${rim}″${width ? ` × ${width}J` : ""}`;
-    const list = map.get(k) ?? [];
-    if (pcd && !list.includes(pcd)) list.push(pcd);
-    map.set(k, list);
-  }
-  return [...map.entries()];
 }
 
 export function OnyxGallery() {
@@ -145,8 +134,8 @@ export function OnyxGallery() {
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#E53935]">Onyx collection</p>
           <h2 className="mt-2 text-3xl font-black text-black md:text-4xl">Browse Onyx alloy designs</h2>
           <p className="mt-3 text-sm leading-relaxed text-black/55">
-            Select your car to see only the Onyx designs that bolt on to it, then pick a rim size. Tap a photo for all
-            sizes, or send us the design on WhatsApp for price and stock.
+            Select your car to see only the Onyx designs that bolt on to it, then pick a rim size. Prices are for a set
+            of 4 wheels including GST. Tap a photo for every size and price, or send us the design on WhatsApp.
           </p>
         </div>
 
@@ -266,6 +255,9 @@ export function OnyxGallery() {
             const fIdx = Math.max(0, finishes.findIndex((f) => f.name === chosen[i]));
             const f = finishes[fIdx];
             const sizes = unique(f.fit.filter((x) => pcd === null || x[2] === pcd).map((x) => x[0])).sort((a, b) => a - b);
+            const from = onyxFromPrice(d, f, rim, pcd);
+            const single = onyxSinglePrice(d, f, rim, pcd);
+            const fixed = single !== null;
             return (
               <article key={i} className="flex flex-col overflow-hidden rounded-2xl border border-black/[0.07] bg-white shadow-sm">
                 <button
@@ -312,15 +304,28 @@ export function OnyxGallery() {
                     </div>
                   )}
                   <p className="mt-2 text-[11px] text-black/50">Sizes: {sizes.map((s) => `${s}″`).join(" · ")}</p>
+                  {from !== null && (
+                    <p className="mt-2 text-sm font-black text-black">
+                      <span className="text-[11px] font-semibold text-black/45">{fixed ? "" : "From "}</span>
+                      {inr(from)}
+                      <span className="text-[11px] font-semibold text-black/45"> · set of 4</span>
+                    </p>
+                  )}
                   <div className="mt-auto pt-3">
                     <a
-                      href={whatsapp(d, f.name, rim, pcd, car)}
+                      href={whatsapp(d, f.name, rim, pcd, car, single)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[#25D366] px-3 py-2 text-xs font-bold text-white hover:bg-[#1fb857]"
                     >
                       <MessageCircle className="h-3.5 w-3.5" />
-                      Ask price
+                      {from !== null ? (
+                        <>
+                          Enquire<span className="hidden sm:inline">&nbsp;on WhatsApp</span>
+                        </>
+                      ) : (
+                        "Ask price"
+                      )}
                     </a>
                   </div>
                 </div>
@@ -341,7 +346,9 @@ export function OnyxGallery() {
           </div>
         )}
         <p className="mt-6 text-xs text-black/40">
-          Product photos courtesy of Onyx Wheels. Stock changes often — message us to confirm your size before visiting.
+          Prices are for a set of 4 Onyx alloy wheels including GST, and may change. Designs without a price are
+          imported — ask us on WhatsApp. Product photos courtesy of Onyx Wheels. Stock changes often — message us to
+          confirm your size before visiting.
         </p>
       </div>
 
@@ -391,23 +398,38 @@ export function OnyxGallery() {
                 {lb.name !== "As shown" ? `${lb.name} finish` : "Finish name on request"}
                 {openFinishes.length > 1 ? ` · ${open.f + 1} of ${openFinishes.length} finishes` : ""}
               </p>
-              <h4 className="mt-5 text-xs font-bold uppercase tracking-wide text-black/45">Available sizes</h4>
+              <h4 className="mt-5 text-xs font-bold uppercase tracking-wide text-black/45">Sizes &amp; prices</h4>
               <ul className="mt-2 divide-y divide-black/[0.06] text-sm">
-                {fitmentLines(lb).map(([size, list]) => (
-                  <li key={size} className="flex justify-between gap-3 py-1.5">
-                    <span className="font-semibold text-black">{size}</span>
-                    <span className="text-right text-black/60">{list.length ? `PCD ${list.join(", ")}` : "PCD on request"}</span>
+                {onyxSizeLines(lbDesign, lb).map((l) => (
+                  <li key={`${l.size}-${l.price}`} className="flex items-start justify-between gap-3 py-2">
+                    <span>
+                      <span className="block font-semibold text-black">{l.size}</span>
+                      <span className="block text-xs text-black/55">{l.pcds.length ? `PCD ${l.pcds.join(", ")}` : "PCD on request"}</span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      {l.price !== null ? (
+                        <>
+                          <span className="block font-black text-black">{inr(l.price)}</span>
+                          <span className="block text-[11px] text-black/45">set of 4</span>
+                        </>
+                      ) : (
+                        <span className="text-xs font-semibold text-black/50">Price on request</span>
+                      )}
+                    </span>
                   </li>
                 ))}
               </ul>
+              {onyxSizeLines(lbDesign, lb).some((l) => l.price !== null) && (
+                <p className="mt-2 text-[11px] text-black/45">Incl. GST. We confirm fitment for your exact car before fitting.</p>
+              )}
               <a
-                href={whatsapp(lbDesign, lb.name, rim, pcd, car)}
+                href={whatsapp(lbDesign, lb.name, rim, pcd, car, onyxSinglePrice(lbDesign, lb, rim, pcd))}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-5 inline-flex items-center justify-center gap-2 rounded-full bg-[#25D366] px-5 py-3 text-sm font-bold text-white hover:bg-[#1fb857]"
               >
                 <MessageCircle className="h-4 w-4" />
-                Ask price on WhatsApp
+                {onyxSizeLines(lbDesign, lb).some((l) => l.price !== null) ? "Enquire on WhatsApp" : "Ask price on WhatsApp"}
               </a>
             </div>
           </div>

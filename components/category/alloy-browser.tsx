@@ -7,6 +7,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ChevronDown, ChevronLeft, ChevronRight, MessageCircle, X } from "lucide-react";
 import { ONYX_DESIGNS, ONYX_IMG, ONYX_THUMB, type OnyxDesign, type OnyxFinish } from "@/lib/onyx-collection";
+import { inr, onyxFromPrice, onyxSinglePrice, onyxSizeLines, priceNote } from "@/lib/onyx-prices";
 import { CAR_PCDS, CAR_PCD_BRANDS, findCarPcd, type CarPcd } from "@/lib/car-pcd";
 import { buildWhatsAppLink } from "@/lib/utils";
 import { trackEvent } from "@/lib/analytics";
@@ -26,25 +27,16 @@ const designName = (d: OnyxDesign) => {
 const matches = (f: OnyxFinish, rim: number | null, pcd: string | null) =>
   f.fit.some((x) => (rim === null || x[0] === rim) && (pcd === null || x[2] === pcd));
 
-function priceLink(name: string, finish: string, rim: number | null, pcd: string | null, car: CarPcd | null) {
+function priceLink(name: string, finish: string, rim: number | null, pcd: string | null, car: CarPcd | null, price: number | null = null) {
   const parts = [name];
   if (finish !== "As shown") parts.push(finish);
   if (rim) parts.push(`${rim} inch`);
   if (pcd && !car) parts.push(`PCD ${pcd}`);
   return buildWhatsAppLink(
-    `Hi Punjab Tyre, please share the price and stock of ${parts.join(", ")} alloy wheels for ${car ? `my ${car.brand} ${car.model}` : "my car"}.`,
+    price
+      ? `Hi Punjab Tyre, I'm interested in ${parts.join(", ")} alloy wheels${priceNote(price)}. Please confirm stock and fitment for ${car ? `my ${car.brand} ${car.model}` : "my car"}.`
+      : `Hi Punjab Tyre, please share the price and stock of ${parts.join(", ")} alloy wheels for ${car ? `my ${car.brand} ${car.model}` : "my car"}.`,
   );
-}
-
-function fitmentLines(f: OnyxFinish) {
-  const map = new Map<string, string[]>();
-  for (const [rim, width, pcd] of f.fit) {
-    const k = `${rim}″${width ? ` × ${width}J` : ""}`;
-    const list = map.get(k) ?? [];
-    if (pcd && !list.includes(pcd)) list.push(pcd);
-    map.set(k, list);
-  }
-  return [...map.entries()];
 }
 
 function Dropdown(props: { label: string; value: string; onChange: (v: string) => void; children: React.ReactNode; pill?: boolean }) {
@@ -286,6 +278,9 @@ export function AlloyBrowser({ brands }: { brands: AlloyBrandOption[] }) {
                   const fIdx = Math.max(0, finishes.findIndex((f) => f.name === chosen[i]));
                   const f = finishes[fIdx];
                   const sizes = uniq(f.fit.filter((x) => !pcd || x[2] === pcd).map((x) => x[0])).sort((a, b) => a - b);
+                  const from = onyxFromPrice(d, f, rim, pcd);
+                  const single = onyxSinglePrice(d, f, rim, pcd);
+                  const fixed = single !== null;
                   return (
                     <article key={i} className="flex flex-col overflow-hidden rounded-3xl border border-black/[0.06] bg-[#f3f4f6]">
                       <button
@@ -329,15 +324,22 @@ export function AlloyBrowser({ brands }: { brands: AlloyBrandOption[] }) {
                           </div>
                         )}
                         <p className="mt-2 text-[11px] text-black/50">Sizes: {sizes.map((s) => `${s}″`).join(" · ")}</p>
+                        {from !== null && (
+                          <p className="mt-2 text-sm font-black text-black">
+                            <span className="text-[11px] font-semibold text-black/45">{fixed ? "" : "From "}</span>
+                            {inr(from)}
+                            <span className="text-[11px] font-semibold text-black/45"> · set of 4</span>
+                          </p>
+                        )}
                         <div className="mt-auto pt-3">
                           <a
-                            href={priceLink(designName(d), f.name, rim, pcd, car)}
+                            href={priceLink(designName(d), f.name, rim, pcd, car, single)}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border-2 border-[#E53935] bg-white px-3 py-2 text-xs font-bold text-[#D32F2F] hover:bg-[#E53935] hover:text-white"
                           >
                             <MessageCircle className="h-3.5 w-3.5" />
-                            Get price
+                            {from !== null ? "Enquire" : "Get price"}
                           </a>
                         </div>
                       </div>
@@ -358,7 +360,8 @@ export function AlloyBrowser({ brands }: { brands: AlloyBrandOption[] }) {
               </div>
             )}
             <p className="mt-4 text-xs text-black/45">
-              Onyx product photos courtesy of Onyx Wheels. Pick Advantec above for its full catalogue with prices.
+              Onyx prices are for a set of 4 wheels including GST, and may change; designs without a price are imported,
+              so ask us on WhatsApp. Onyx product photos courtesy of Onyx Wheels.
             </p>
           </>
         )}
@@ -396,23 +399,38 @@ export function AlloyBrowser({ brands }: { brands: AlloyBrandOption[] }) {
                 {lb.name !== "As shown" ? `${lb.name} finish` : "Finish on request"}
                 {openFinishes.length > 1 ? ` · ${open.f + 1} of ${openFinishes.length}` : ""}
               </p>
-              <h4 className="mt-5 text-xs font-bold uppercase tracking-wide text-black/45">Available sizes</h4>
+              <h4 className="mt-5 text-xs font-bold uppercase tracking-wide text-black/45">Sizes &amp; prices</h4>
               <ul className="mt-2 divide-y divide-black/[0.06] text-sm">
-                {fitmentLines(lb).map(([size, list]) => (
-                  <li key={size} className="flex justify-between gap-3 py-1.5">
-                    <span className="font-semibold text-black">{size}</span>
-                    <span className="text-right text-black/60">{list.length ? `PCD ${list.join(", ")}` : "PCD on request"}</span>
+                {onyxSizeLines(lbDesign, lb).map((l) => (
+                  <li key={`${l.size}-${l.price}`} className="flex items-start justify-between gap-3 py-2">
+                    <span>
+                      <span className="block font-semibold text-black">{l.size}</span>
+                      <span className="block text-xs text-black/55">{l.pcds.length ? `PCD ${l.pcds.join(", ")}` : "PCD on request"}</span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      {l.price !== null ? (
+                        <>
+                          <span className="block font-black text-black">{inr(l.price)}</span>
+                          <span className="block text-[11px] text-black/45">set of 4</span>
+                        </>
+                      ) : (
+                        <span className="text-xs font-semibold text-black/50">Price on request</span>
+                      )}
+                    </span>
                   </li>
                 ))}
               </ul>
+              {onyxSizeLines(lbDesign, lb).some((l) => l.price !== null) && (
+                <p className="mt-2 text-[11px] text-black/45">Incl. GST. We confirm fitment for your exact car before fitting.</p>
+              )}
               <a
-                href={priceLink(designName(lbDesign), lb.name, rim, pcd, car)}
+                href={priceLink(designName(lbDesign), lb.name, rim, pcd, car, onyxSinglePrice(lbDesign, lb, rim, pcd))}
                 target="_blank"
                 rel="noreferrer"
                 className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-[#25D366] px-5 py-3 text-sm font-bold text-white hover:bg-[#1fb857]"
               >
                 <MessageCircle className="h-4 w-4" />
-                Get price on WhatsApp
+                {onyxSizeLines(lbDesign, lb).some((l) => l.price !== null) ? "Enquire on WhatsApp" : "Get price on WhatsApp"}
               </a>
             </div>
           </div>
