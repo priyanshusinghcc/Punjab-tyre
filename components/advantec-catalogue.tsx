@@ -14,6 +14,7 @@ import {
 } from "@/lib/advantec-collection";
 import { CAR_PCDS, CAR_PCD_BRANDS, findCarPcd, type CarPcd } from "@/lib/car-pcd";
 import { buildWhatsAppLink } from "@/lib/utils";
+import { advantecSlug, wheelLink } from "@/lib/wheel-links";
 import { trackEvent } from "@/lib/analytics";
 
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
@@ -38,11 +39,11 @@ function fits(s: AdvantecSize, rim: number | null, pcd: string | null) {
   return (rim === null || s.rim === rim) && (pcd === null || s.pcd.includes(pcd));
 }
 
-function askLink(d: AdvantecDesign, f: AdvantecFinish, car: CarPcd | null, rim: number | null) {
+function askLink(d: AdvantecDesign, f: AdvantecFinish, car: CarPcd | null, rim: number | null, pcd: string | null = null) {
   const forCar = car ? ` for my ${car.brand} ${car.model}` : "";
   const size = rim ? ` in ${rim} inch` : "";
   return buildWhatsAppLink(
-    `Hi Punjab Tyre, I'm interested in Advantec ${d.name} alloy wheels in ${f.name}${size}${forCar}. Please confirm stock and the final price.`,
+    `Hi Punjab Tyre, I'm interested in Advantec ${d.name} alloy wheels in ${f.name}${size}${forCar}. Please confirm stock and the final price.\n\nPhoto & details: ${wheelLink(advantecSlug(d, f), rim, pcd ?? car?.pcd ?? null)}`,
   );
 }
 
@@ -374,7 +375,7 @@ export function AdvantecCatalogue({ filters = false, car: carProp = null, rim: r
               </div>
 
               <a
-                href={askLink(od, of, car, rim)}
+                href={askLink(od, of, car, rim, pcd)}
                 target="_blank"
                 rel="noreferrer"
                 className="mt-4 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#25D366] px-5 py-3.5 text-sm font-bold text-white hover:bg-[#1fb857]"

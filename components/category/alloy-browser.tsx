@@ -7,6 +7,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ChevronDown, ChevronLeft, ChevronRight, MessageCircle, X } from "lucide-react";
 import { ONYX_DESIGNS, ONYX_IMG, ONYX_THUMB, type OnyxDesign, type OnyxFinish } from "@/lib/onyx-collection";
+import { onyxSlug, wheelLink } from "@/lib/wheel-links";
 import { inr, onyxFromPrice, onyxSinglePrice, onyxSizeLines, priceNote } from "@/lib/onyx-prices";
 import { CAR_PCDS, CAR_PCD_BRANDS, findCarPcd, type CarPcd } from "@/lib/car-pcd";
 import { buildWhatsAppLink } from "@/lib/utils";
@@ -27,15 +28,16 @@ const designName = (d: OnyxDesign) => {
 const matches = (f: OnyxFinish, rim: number | null, pcd: string | null) =>
   f.fit.some((x) => (rim === null || x[0] === rim) && (pcd === null || x[2] === pcd));
 
-function priceLink(name: string, finish: string, rim: number | null, pcd: string | null, car: CarPcd | null, price: number | null = null) {
+function priceLink(name: string, finish: string, rim: number | null, pcd: string | null, car: CarPcd | null, price: number | null = null, slug: string | null = null) {
+  const link = slug ? `\n\nPhoto & details: ${wheelLink(slug, rim, pcd)}` : "";
   const parts = [name];
   if (finish !== "As shown") parts.push(finish);
   if (rim) parts.push(`${rim} inch`);
   if (pcd && !car) parts.push(`PCD ${pcd}`);
   return buildWhatsAppLink(
     price
-      ? `Hi Punjab Tyre, I'm interested in ${parts.join(", ")} alloy wheels${priceNote(price)}. Please confirm stock and fitment for ${car ? `my ${car.brand} ${car.model}` : "my car"}.`
-      : `Hi Punjab Tyre, please share the price and stock of ${parts.join(", ")} alloy wheels for ${car ? `my ${car.brand} ${car.model}` : "my car"}.`,
+      ? `Hi Punjab Tyre, I'm interested in ${parts.join(", ")} alloy wheels${priceNote(price)}. Please confirm stock and fitment for ${car ? `my ${car.brand} ${car.model}` : "my car"}.${link}`
+      : `Hi Punjab Tyre, please share the price and stock of ${parts.join(", ")} alloy wheels for ${car ? `my ${car.brand} ${car.model}` : "my car"}.${link}`,
   );
 }
 
@@ -333,7 +335,7 @@ export function AlloyBrowser({ brands }: { brands: AlloyBrandOption[] }) {
                         )}
                         <div className="mt-auto pt-3">
                           <a
-                            href={priceLink(designName(d), f.name, rim, pcd, car, single)}
+                            href={priceLink(designName(d), f.name, rim, pcd, car, single, onyxSlug(d, f))}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border-2 border-[#E53935] bg-white px-3 py-2 text-xs font-bold text-[#D32F2F] hover:bg-[#E53935] hover:text-white"
@@ -424,7 +426,7 @@ export function AlloyBrowser({ brands }: { brands: AlloyBrandOption[] }) {
                 <p className="mt-2 text-[11px] text-black/45">Incl. GST. We confirm fitment for your exact car before fitting.</p>
               )}
               <a
-                href={priceLink(designName(lbDesign), lb.name, rim, pcd, car, onyxSinglePrice(lbDesign, lb, rim, pcd))}
+                href={priceLink(designName(lbDesign), lb.name, rim, pcd, car, onyxSinglePrice(lbDesign, lb, rim, pcd), onyxSlug(lbDesign, lb))}
                 target="_blank"
                 rel="noreferrer"
                 className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-[#25D366] px-5 py-3 text-sm font-bold text-white hover:bg-[#1fb857]"

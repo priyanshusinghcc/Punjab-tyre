@@ -70,7 +70,7 @@ export function onyxSizeLines(d: OnyxDesign, f: OnyxFinish) {
 
 /** Text for WhatsApp messages, e.g. " (₹42,300 for 4 on your website)". */
 export function priceNote(p: number | null) {
-  return p ? ` (listed at ${inr(p)} for a set of 4 on your website)` : "";
+  return p ? ` (listed at ${inr(p)} for a set of 4)` : "";
 }
 
 /** The price when every matching size costs the same (so "From" isn't needed), else null. */

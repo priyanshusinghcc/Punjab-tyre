@@ -8,6 +8,7 @@ import { CAR_PCDS, CAR_PCD_BRANDS, findCarPcd, type CarPcd } from "@/lib/car-pcd
 import { trackEvent } from "@/lib/analytics";
 import { ONYX_DESIGNS, ONYX_IMG, ONYX_THUMB, type OnyxDesign, type OnyxFinish } from "@/lib/onyx-collection";
 import { buildWhatsAppLink } from "@/lib/utils";
+import { onyxSlug, wheelLink } from "@/lib/wheel-links";
 import { inr, onyxFromPrice, onyxSinglePrice, onyxSizeLines, priceNote } from "@/lib/onyx-prices";
 
 const INITIAL = 12;
@@ -27,13 +28,15 @@ function unique<T>(arr: T[]) {
 }
 
 function whatsapp(d: OnyxDesign, finish: string, rim: number | null, pcd: string | null, car: CarPcd | null, price: number | null = null) {
+  const f = d.finishes.find((x) => x.name === finish);
+  const link = f ? `\n\nPhoto & details: ${wheelLink(onyxSlug(d, f), rim, pcd)}` : "";
   const parts = [designName(d)];
   if (finish !== "As shown") parts.push(finish);
   if (rim) parts.push(`${rim} inch`);
   if (pcd) parts.push(`PCD ${pcd}`);
   const forCar = car ? `my ${car.brand} ${car.model}` : "my car";
   return buildWhatsAppLink(
-    `Hi Punjab Tyre, I like the ${parts.join(", ")} alloy wheels on your website${priceNote(price)}. Please confirm availability and fitment for ${forCar}.`,
+    `Hi Punjab Tyre, I like the ${parts.join(", ")} alloy wheels on your website${priceNote(price)}. Please confirm availability and fitment for ${forCar}.${link}`,
   );
 }
 
